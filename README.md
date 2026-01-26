@@ -1,52 +1,308 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# DineFesto Customer Mobile App
 
-# Getting Started
+A React Native mobile application for restaurant customers, built with TypeScript and React Navigation.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## 🚀 Features
 
-## Step 1: Start Metro
+### ✅ Completed
+- **Authentication System**
+  - User registration with validation
+  - Email/password login
+  - Role-based access control (CUSTOMER only)
+  - JWT token authentication
+  - Persistent sessions with AsyncStorage
+  - Show/hide password toggles
+  
+- **User Interface**
+  - Material Design (React Native Paper)
+  - Responsive layouts
+  - Loading states and error handling
+  - Welcome/Dashboard screen
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+### 🔄 Coming Soon
+- Browse menu items
+- Place food orders
+- View order history
+- Make table reservations
+- Update user profile
+- Push notifications
+- Payment integration
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+## 📱 Tech Stack
 
-```sh
-# Using npm
+- **React Native**: 0.83.1 (CLI, not Expo)
+- **TypeScript**: Full type safety
+- **React Navigation**: v6 (Native Stack)
+- **React Native Paper**: Material Design UI
+- **Axios**: HTTP client with interceptors
+- **AsyncStorage**: Token persistence
+- **React Native Vector Icons**: Icon library
+
+## 📂 Project Structure
+
+```
+customer-app/
+├── src/
+│   ├── screens/           # UI screens
+│   │   ├── LoginScreen.tsx
+│   │   ├── RegisterScreen.tsx
+│   │   └── HomeScreen.tsx
+│   ├── navigation/        # Navigation setup
+│   │   └── AppNavigator.tsx
+│   ├── services/          # Business logic
+│   │   ├── api.ts         # Axios instance
+│   │   └── authService.ts # Auth functions
+│   ├── components/        # Reusable components (future)
+│   ├── utils/             # Helper functions (future)
+│   └── types/             # TypeScript types (future)
+├── ios/                   # iOS native code
+├── android/               # Android native code
+└── App.tsx               # Root component
+```
+
+## 🛠️ Setup Instructions
+
+### Prerequisites
+
+- Node.js 18+ and npm
+- Xcode 15+ (for iOS development)
+- Android Studio (for Android development)
+- CocoaPods (already installed)
+- Backend API running at `http://localhost:5001`
+
+### Installation
+
+Dependencies and iOS pods are already installed. If you need to reinstall:
+
+```bash
+npm install
+cd ios && pod install && cd ..
+```
+
+## 🚀 Running the App
+
+### Backend Setup
+**Important:** Make sure the backend API is running first:
+```bash
+cd /Users/renuja/Documents/Projects/RMS/backend
 npm start
+```
+The API should be running at `http://localhost:5001`
 
-# OR using Yarn
-yarn start
+### iOS Simulator
+
+1. **Run the app:**
+```bash
+npx react-native run-ios
 ```
 
-## Step 2: Build and run your app
+Or specify a device:
+```bash
+# iPhone 15 Pro
+npx react-native run-ios --simulator="iPhone 15 Pro"
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
+# iPhone 14
+npx react-native run-ios --simulator="iPhone 14"
 ```
 
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
+2. **List available simulators:**
+```bash
+xcrun simctl list devices
 ```
 
-Then, and every time you update your native dependencies, run:
+### Android Emulator
 
-```sh
-bundle exec pod install
+1. **Start an Android emulator first** (using Android Studio)
+
+2. **Run the app:**
+```bash
+npx react-native run-android
 ```
+
+## 🔧 Development
+
+### Start Metro Bundler
+```bash
+npm start
+```
+
+### Clear Cache
+```bash
+npm start -- --reset-cache
+```
+
+### Rebuild iOS
+```bash
+cd ios && pod install && cd ..
+npx react-native run-ios
+```
+
+### Rebuild Android
+```bash
+cd android && ./gradlew clean && cd ..
+npx react-native run-android
+```
+
+## 🌐 API Configuration
+
+The app connects to the backend API via:
+- **Base URL**: `http://localhost:5001/api`
+- **Timeout**: 10 seconds
+
+### Endpoints Used
+- `POST /api/auth/login` - User login
+- `POST /api/auth/register` - User registration
+
+### iOS Localhost Note
+The app uses `http://localhost:5001` for both iOS and Android. If you encounter connection issues on iOS:
+- The iOS simulator can access `localhost` directly
+- For physical devices, use your computer's IP address instead
+
+## 🔐 Authentication Flow
+
+1. **Initial Load**
+   - App checks for stored JWT token
+   - If token exists → Navigate to Home
+   - If no token → Show Login screen
+
+2. **Registration**
+   - User fills form (name, email, phone, password)
+   - Validation checks:
+     - Name: min 2 characters
+     - Email: valid format
+     - Phone: optional, valid format
+     - Password: min 6 characters
+     - Confirm password: must match
+   - Creates account with role "CUSTOMER"
+   - Stores JWT token in AsyncStorage
+   - Navigates to Home
+
+3. **Login**
+   - User enters email and password
+   - Backend validates credentials
+   - Checks user role (CUSTOMER only)
+   - Stores JWT token in AsyncStorage
+   - Navigates to Home
+
+4. **Session Persistence**
+   - JWT token stored in AsyncStorage
+   - Token auto-attached to API requests
+   - 401 errors trigger token cleanup
+   - User stays logged in across app restarts
+
+5. **Logout**
+   - Clears AsyncStorage
+   - Navigates back to Login
+
+## 🎨 UI Components
+
+### Material Design Theme
+- Primary Color: `#6200ee` (Purple)
+- Text Input: Outlined style
+- Buttons: Contained and Text modes
+- Cards: Elevated with rounded corners
+
+### Icons
+Using Material Community Icons:
+- `account` - User profile
+- `email` - Email input
+- `lock` - Password input
+- `eye`/`eye-off` - Password visibility
+- `food`, `calendar`, `history` - Quick actions
+
+## 🐛 Troubleshooting
+
+### Metro Bundler Issues
+```bash
+npm start -- --reset-cache
+```
+
+### iOS Build Fails
+```bash
+cd ios
+pod deintegrate
+pod install
+cd ..
+npx react-native run-ios
+```
+
+### Android Build Fails
+```bash
+cd android
+./gradlew clean
+cd ..
+npx react-native run-android
+```
+
+### Cannot Connect to Backend
+1. Verify backend is running: `curl http://localhost:5001/api/auth/ping`
+2. Check backend logs for errors
+3. For iOS device testing, use your computer's IP instead of localhost
+4. For Android emulator, use `10.0.2.2` instead of `localhost`
+
+### Token Errors (401)
+- Clear app data: Uninstall and reinstall app
+- Check backend token expiration settings
+- Verify backend CORS configuration
+
+## 📝 Testing Credentials
+
+Create a test customer account:
+```bash
+# Via mobile app registration, or via backend API:
+curl -X POST http://localhost:5001/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{
+    "fullName": "Test Customer",
+    "email": "customer@test.com",
+    "password": "test123",
+    "role": "CUSTOMER"
+  }'
+```
+
+## 🔜 Next Steps
+
+1. **Menu Browsing**
+   - List menu categories
+   - Show menu items with images
+   - Filter and search functionality
+
+2. **Order Management**
+   - Add items to cart
+   - Customize orders
+   - Place orders
+   - Track order status
+   - View order history
+
+3. **Reservations**
+   - Check table availability
+   - Book tables
+   - Manage reservations
+   - Receive confirmations
+
+4. **Profile Management**
+   - Edit user details
+   - Change password
+   - Manage addresses
+   - Notification preferences
+
+5. **Additional Features**
+   - Push notifications
+   - Payment integration
+   - Loyalty program
+   - Ratings and reviews
+
+## 📄 License
+
+This project is part of the DineFesto Restaurant Management System.
+
+## 👥 Support
+
+For issues or questions:
+- Check backend logs at `/Users/renuja/Documents/Projects/RMS/backend`
+- Review React Native logs in Metro bundler
+- Inspect device logs in Xcode (iOS) or Android Studio (Android)
+
 
 For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
 
@@ -95,3 +351,4 @@ To learn more about React Native, take a look at the following resources:
 - [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+# DineFestoMobile
