@@ -1,12 +1,134 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_CONFIG, API_ENDPOINTS } from '../config/api';
-import { Reservation, CreateReservationRequest } from '../types/reservation';
+import { Reservation, CreateReservationRequest, ReservationConfig, AvailableTablesResponse } from '../types/reservation';
+
+export interface ReservationPaymentIntentResponse {
+  clientSecret: string;
+  paymentIntentId: string;
+  reservationAmount: number;
+  onlinePaymentAmount: number;
+  remainingAmount: number;
+}
 
 const getAuthToken = async (): Promise<string | null> => {
   return await AsyncStorage.getItem('token');
 };
 
 export const reservationService = {
+  getReservationConfig: async (): Promise<ReservationConfig> => {
+    const token = await getAuthToken();
+    if (!token) throw new Error('Authentication required');
+
+    const response = await fetch(`${API_CONFIG.BASE_URL}/reservations/config`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'Failed to fetch reservation config');
+    return result.data;
+  },
+
+  getAvailableTables: async (
+    reservationTime: string,
+    durationMinutes: number
+  ): Promise<AvailableTablesResponse> => {
+    const token = await getAuthToken();
+    if (!token) throw new Error('Authentication required');
+
+    const params = new URLSearchParams({
+      reservationTime,
+      durationMinutes: String(durationMinutes),
+    });
+    const response = await fetch(
+      `${API_CONFIG.BASE_URL}/reservations/available-tables?${params}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'Failed to fetch available tables');
+    return result.data;
+  },
+
+  createReservationPaymentIntent: async (
+    reservationData: CreateReservationRequest
+  ): Promise<ReservationPaymentIntentResponse> => {
+    try {
+      const token = await getAuthToken();
+      if (!token) {
+        throw new Error('Authentication required');
+      }
+
+      const response = await fetch(
+        `${API_CONFIG.BASE_URL}${API_ENDPOINTS.RESERVATION_PAYMENT_INTENT}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(reservationData),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        const apiError: any = new Error(
+          result.message || 'Failed to initialize reservation payment'
+        );
+        apiError.code = result.code;
+        apiError.data = result;
+        throw apiError;
+      }
+
+      return result.data || result;
+    } catch (error) {
+      console.error('Error creating reservation payment intent:', error);
+      throw error;
+    }
+  },
+
+  confirmReservationWithPayment: async (
+    paymentIntentId: string,
+    reservationData: CreateReservationRequest
+  ): Promise<Reservation> => {
+    try {
+      const token = await getAuthToken();
+      if (!token) {
+        throw new Error('Authentication required');
+      }
+
+      const response = await fetch(
+        `${API_CONFIG.BASE_URL}${API_ENDPOINTS.RESERVATION_CONFIRM_PAYMENT}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            paymentIntentId,
+            reservationData,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        const apiError: any = new Error(
+          result.message || 'Failed to confirm reservation payment'
+        );
+        apiError.code = result.code;
+        apiError.data = result;
+        throw apiError;
+      }
+
+      return result.data || result;
+    } catch (error) {
+      console.error('Error confirming reservation payment:', error);
+      throw error;
+    }
+  },
+
   /**
    * Create a new reservation
    */

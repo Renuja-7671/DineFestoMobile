@@ -1,6 +1,6 @@
 // Order Types
 export type OrderStatus = 'PENDING' | 'PREPARING' | 'READY' | 'SERVED' | 'COMPLETED' | 'CANCELLED';
-export type OrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
+export type OrderType = 'DINE_IN' | 'TAKEAWAY';
 
 export interface OrderItem {
   orderItemId: number;
@@ -24,6 +24,14 @@ export interface Order {
   status: OrderStatus;
   totalAmount: number;
   notes?: string;
+  staff?: {
+    employeeId: number;
+    fullName?: string;
+    user?: {
+      fullName?: string;
+      email?: string;
+    };
+  } | null;
   items: OrderItem[];
   createdAt: string;
   updatedAt: string;

@@ -155,15 +155,18 @@ const OrderDetailScreen = () => {
       case 'DINE_IN':
         return 'silverware-fork-knife';
       case 'TAKEAWAY':
-        return 'package-variant';
+      case 'ONLINE_DELIVERY':
       case 'DELIVERY':
-        return 'moped';
+        return 'package-variant';
       default:
         return 'food';
     }
   };
 
   const formatOrderType = (type: string): string => {
+    if (type === 'ONLINE_DELIVERY' || type === 'DELIVERY') {
+      return 'Takeaway';
+    }
     return type.replace('_', ' ');
   };
 
@@ -177,6 +180,19 @@ const OrderDetailScreen = () => {
       hour: '2-digit',
       minute: '2-digit',
     });
+  };
+
+  const getWaiterName = (): string | null => {
+    if (!order?.staff) {
+      return null;
+    }
+
+    return (
+      order.staff.fullName ||
+      order.staff.user?.fullName ||
+      order.staff.user?.email ||
+      null
+    );
   };
 
   if (loading) {
@@ -228,19 +244,33 @@ const OrderDetailScreen = () => {
 
             <Divider style={styles.divider} />
 
-            <View style={styles.infoRow}>
-              <Icon
-                name={getOrderTypeIcon(order.type)}
-                size={24}
-                color={theme.colors.primary}
-              />
+              <View style={styles.infoRow}>
+                <Icon
+                  name={getOrderTypeIcon(order.type)}
+                  size={24}
+                  color={theme.colors.primary}
+                />
               <View style={styles.infoText}>
                 <Text style={styles.infoLabel}>Order Type</Text>
                 <Text style={styles.infoValue}>{formatOrderType(order.type)}</Text>
+                </View>
               </View>
-            </View>
-          </Card.Content>
-        </Card>
+
+              {getWaiterName() && (
+                <View style={styles.infoRowSecondary}>
+                  <Icon
+                    name="account-tie"
+                    size={22}
+                    color={theme.colors.primary}
+                  />
+                  <View style={styles.infoText}>
+                    <Text style={styles.infoLabel}>Attended By</Text>
+                    <Text style={styles.infoValue}>{getWaiterName()}</Text>
+                  </View>
+                </View>
+              )}
+            </Card.Content>
+          </Card>
 
         {/* Order Items */}
         <Card style={styles.card}>
@@ -493,6 +523,11 @@ const styles = StyleSheet.create({
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  infoRowSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 14,
   },
   infoText: {
     marginLeft: 12,

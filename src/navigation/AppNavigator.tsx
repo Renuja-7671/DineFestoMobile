@@ -15,7 +15,7 @@ import {authService} from '../services/authService';
 export type RootStackParamList = {
   Login: undefined;
   Register: undefined;
-  MainTabs: undefined;
+  MainTabs: {screen?: string} | undefined;
   Cart: undefined;
   OrderDetail: {orderId: number};
   Reservations: undefined;

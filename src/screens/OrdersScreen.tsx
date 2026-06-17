@@ -1,8 +1,8 @@
-import React, {useState, useCallback} from 'react';
+import React, {useState, useCallback, useRef} from 'react';
 import {
   View,
   StyleSheet,
-  ScrollView,
+  FlatList,
   RefreshControl,
   TouchableOpacity,
   Alert,
@@ -20,68 +20,122 @@ import {
 } from 'react-native-paper';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import {useNavigation, useFocusEffect} from '@react-navigation/native';
-import {orderService} from '../services/orderService';
+import {
+  orderService,
+  ORDERS_PAGE_SIZE,
+  OrderStatusGroup,
+} from '../services/orderService';
 import {Order, OrderStatus} from '../types/order';
 import {formatPrice, formatTotal} from '../utils/priceUtils';
 
 const OrdersScreen = () => {
-  const [activeOrders, setActiveOrders] = useState<Order[]>([]);
-  const [pastOrders, setPastOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [activeTab, setActiveTab] = useState<'active' | 'past'>('active');
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [activeTotal, setActiveTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const navigation = useNavigation<any>();
   const theme = useTheme();
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+
+  const getStatusGroup = (tab: 'active' | 'past'): OrderStatusGroup =>
+    tab === 'active' ? 'ACTIVE' : 'HISTORY';
+
+  const fetchOrders = useCallback(
+    async (
+      tab: 'active' | 'past',
+      pageNum = 1,
+      append = false,
+      options: {showLoader?: boolean} = {},
+    ) => {
+      const {showLoader = !append} = options;
+
+      try {
+        if (append) {
+          setLoadingMore(true);
+        } else if (showLoader) {
+          setLoading(true);
+        }
+
+        const statusGroup = getStatusGroup(tab);
+        const result = await orderService.getOrdersPage({
+          page: pageNum,
+          limit: ORDERS_PAGE_SIZE,
+          statusGroup,
+        });
+
+        setOrders(prev => (append ? [...prev, ...result.data] : result.data));
+        setPage(result.pagination.page);
+        setTotalCount(result.pagination.total);
+        setTotalPages(result.pagination.totalPages);
+        setHasMore(result.pagination.page < result.pagination.totalPages);
+
+        if (statusGroup === 'ACTIVE') {
+          setActiveTotal(result.pagination.total);
+        }
+      } catch (error: any) {
+        if (__DEV__) {
+          console.error('Error loading orders:', error);
+        }
+
+        let errorMessage =
+          'Unable to load your orders at the moment. Please try again.';
+
+        if (error.message === 'Network Error' || !error.response) {
+          errorMessage =
+            'No internet connection. Please check your connection and try again.';
+        } else if (error.response?.status === 401) {
+          errorMessage = 'Your session has expired. Please login again.';
+        } else if (error.response?.status === 500) {
+          errorMessage =
+            'Server is currently unavailable. Please try again later.';
+        }
+
+        if (!append) {
+          Alert.alert('Unable to Load Orders', errorMessage);
+        }
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+        setRefreshing(false);
+      }
+    },
+    [],
+  );
 
   useFocusEffect(
     useCallback(() => {
-      loadOrders();
-    }, [])
+      fetchOrders(activeTabRef.current, 1, false);
+    }, [fetchOrders]),
   );
 
-  const loadOrders = async () => {
-    try {
-      setLoading(true);
-      const allOrders = await orderService.getOrders();
-
-      // Filter active orders (PENDING, PREPARING, READY)
-      const active = allOrders.filter(order =>
-        ['PENDING', 'PREPARING', 'READY'].includes(order.status)
-      );
-      setActiveOrders(active);
-
-      // Filter past orders (COMPLETED, CANCELLED)
-      const past = allOrders.filter(order =>
-        ['COMPLETED', 'CANCELLED'].includes(order.status)
-      );
-      setPastOrders(past);
-    } catch (error: any) {
-      // Log error for debugging (only in development)
-      if (__DEV__) {
-        console.error('Error loading orders:', error);
-      }
-      
-      // User-friendly error message
-      let errorMessage = 'Unable to load your orders at the moment. Please try again.';
-      
-      if (error.message === 'Network Error' || !error.response) {
-        errorMessage = 'No internet connection. Please check your connection and try again.';
-      } else if (error.response?.status === 401) {
-        errorMessage = 'Your session has expired. Please login again.';
-      } else if (error.response?.status === 500) {
-        errorMessage = 'Server is currently unavailable. Please try again later.';
-      }
-      
-      Alert.alert('Unable to Load Orders', errorMessage);
-    } finally {
-      setLoading(false);
+  const handleTabChange = (tab: 'active' | 'past') => {
+    if (tab === activeTab) {
+      return;
     }
+    setActiveTab(tab);
+    setOrders([]);
+    setPage(1);
+    setHasMore(false);
+    fetchOrders(tab, 1, false);
   };
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadOrders();
-    setRefreshing(false);
+    await fetchOrders(activeTab, 1, false, {showLoader: false});
+  };
+
+  const loadMore = () => {
+    if (!hasMore || loadingMore || loading) {
+      return;
+    }
+    fetchOrders(activeTab, page + 1, true);
   };
 
   const handleCancelOrder = async (orderId: number) => {
@@ -99,37 +153,37 @@ const OrdersScreen = () => {
               Alert.alert(
                 'Order Cancelled',
                 'Your order has been cancelled successfully.',
-                [
-                  {text: 'OK', style: 'default'},
-                ]
+                [{text: 'OK', style: 'default'}],
               );
-              loadOrders();
+              await fetchOrders(activeTab, 1, false, {showLoader: false});
             } catch (error: any) {
-              // Log error for debugging (only in development)
               if (__DEV__) {
                 console.error('Error cancelling order:', error);
               }
-              
-              // User-friendly error message
-              let errorMessage = 'Unable to cancel your order. Please try again.';
-              
+
+              let errorMessage =
+                'Unable to cancel your order. Please try again.';
+
               if (error.response?.status === 400) {
-                errorMessage = 'This order cannot be cancelled as it\'s already being prepared.';
+                errorMessage =
+                  "This order cannot be cancelled as it's already being prepared.";
               } else if (error.response?.status === 401) {
                 errorMessage = 'Your session has expired. Please login again.';
               } else if (error.response?.status === 404) {
-                errorMessage = 'Order not found. It may have already been cancelled.';
+                errorMessage =
+                  'Order not found. It may have already been cancelled.';
               } else if (error.message === 'Network Error' || !error.response) {
-                errorMessage = 'No internet connection. Please check your connection and try again.';
+                errorMessage =
+                  'No internet connection. Please check your connection and try again.';
               } else if (error.response?.data?.message) {
                 errorMessage = error.response.data.message;
               }
-              
+
               Alert.alert('Cancellation Failed', errorMessage);
             }
           },
         },
-      ]
+      ],
     );
   };
 
@@ -172,15 +226,18 @@ const OrdersScreen = () => {
       case 'DINE_IN':
         return 'silverware-fork-knife';
       case 'TAKEAWAY':
-        return 'package-variant';
+      case 'ONLINE_DELIVERY':
       case 'DELIVERY':
-        return 'moped';
+        return 'package-variant';
       default:
         return 'food';
     }
   };
 
   const formatOrderType = (type: string): string => {
+    if (type === 'ONLINE_DELIVERY' || type === 'DELIVERY') {
+      return 'Takeaway';
+    }
     return type.replace('_', ' ');
   };
 
@@ -204,10 +261,14 @@ const OrdersScreen = () => {
     });
   };
 
-  const renderOrderCard = (order: Order) => (
-    <Card key={order.orderId} style={styles.orderCard}>
+  const getItemLinePrice = (item: Order['items'][number]) => {
+    const unitPrice = Number(item.price ?? item.menuItem?.price ?? 0);
+    return unitPrice * item.quantity;
+  };
+
+  const renderOrderCard = ({item: order}: {item: Order}) => (
+    <Card style={styles.orderCard}>
       <Card.Content>
-        {/* Order Header */}
         <View style={styles.orderHeader}>
           <View style={styles.orderHeaderLeft}>
             <Text style={styles.orderNumber}>Order #{order.orderId}</Text>
@@ -227,7 +288,6 @@ const OrdersScreen = () => {
 
         <Divider style={styles.divider} />
 
-        {/* Order Type */}
         <View style={styles.orderTypeRow}>
           <Icon
             name={getOrderTypeIcon(order.type)}
@@ -237,7 +297,6 @@ const OrdersScreen = () => {
           <Text style={styles.orderType}>{formatOrderType(order.type)}</Text>
         </View>
 
-        {/* Order Items */}
         <View style={styles.itemsContainer}>
           {order.items.slice(0, 2).map((item, index) => (
             <View key={index} style={styles.itemRow}>
@@ -246,9 +305,7 @@ const OrdersScreen = () => {
                 {item.menuItem?.name || 'Item'}
               </Text>
               <Text style={styles.itemPrice}>
-                {formatPrice(
-                  Number(item.menuItem?.price || 0) * item.quantity
-                )}
+                {formatPrice(getItemLinePrice(item))}
               </Text>
             </View>
           ))}
@@ -262,7 +319,6 @@ const OrdersScreen = () => {
 
         <Divider style={styles.divider} />
 
-        {/* Order Total */}
         <View style={styles.totalRow}>
           <Text style={styles.totalLabel}>Total</Text>
           <Text style={styles.totalAmount}>
@@ -270,7 +326,6 @@ const OrdersScreen = () => {
           </Text>
         </View>
 
-        {/* Order Notes */}
         {order.notes && (
           <View style={styles.notesContainer}>
             <Icon name="note-text" size={16} color="#666" />
@@ -280,11 +335,12 @@ const OrdersScreen = () => {
           </View>
         )}
 
-        {/* Action Buttons */}
         <View style={styles.actionsRow}>
           <Button
             mode="outlined"
-            onPress={() => navigation.navigate('OrderDetail', {orderId: order.orderId})}
+            onPress={() =>
+              navigation.navigate('OrderDetail', {orderId: order.orderId})
+            }
             style={styles.actionButton}
             compact>
             View Details
@@ -340,7 +396,36 @@ const OrdersScreen = () => {
     </View>
   );
 
-  if (loading) {
+  const renderListFooter = () => {
+    if (loadingMore) {
+      return (
+        <View style={styles.footerLoader}>
+          <ActivityIndicator size="small" color={theme.colors.primary} />
+          <Text style={styles.footerText}>Loading more orders...</Text>
+        </View>
+      );
+    }
+
+    if (orders.length === 0) {
+      return null;
+    }
+
+    return (
+      <View style={styles.paginationFooter}>
+        <Text style={styles.paginationText}>
+          Page {page} of {Math.max(totalPages, 1)} · {totalCount} order
+          {totalCount === 1 ? '' : 's'}
+        </Text>
+        {hasMore && (
+          <Button mode="text" onPress={loadMore} compact>
+            Load more
+          </Button>
+        )}
+      </View>
+    );
+  };
+
+  if (loading && orders.length === 0) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
@@ -349,16 +434,13 @@ const OrdersScreen = () => {
     );
   }
 
-  const displayOrders = activeTab === 'active' ? activeOrders : pastOrders;
-
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Tab Selector */}
         <View style={styles.tabContainer}>
           <TouchableOpacity
             style={[styles.tab, activeTab === 'active' && styles.activeTab]}
-            onPress={() => setActiveTab('active')}>
+            onPress={() => handleTabChange('active')}>
             <Text
               style={[
                 styles.tabText,
@@ -366,36 +448,37 @@ const OrdersScreen = () => {
               ]}>
               Active Orders
             </Text>
-            {activeOrders.length > 0 && (
-              <Badge style={styles.badge}>{activeOrders.length}</Badge>
+            {activeTotal > 0 && (
+              <Badge style={styles.badge}>{activeTotal}</Badge>
             )}
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.tab, activeTab === 'past' && styles.activeTab]}
-            onPress={() => setActiveTab('past')}>
+            onPress={() => handleTabChange('past')}>
             <Text
               style={[
                 styles.tabText,
                 activeTab === 'past' && styles.activeTabText,
               ]}>
               Order History
-          </Text>
-        </TouchableOpacity>
-      </View>
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-      {/* Orders List */}
-      <ScrollView
-        contentContainerStyle={styles.scrollContainer}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-        showsVerticalScrollIndicator={false}>
-        {displayOrders.length === 0 ? (
-          renderEmptyState()
-        ) : (
-          displayOrders.map(order => renderOrderCard(order))
-        )}
-      </ScrollView>
+        <FlatList
+          data={orders}
+          keyExtractor={item => String(item.orderId)}
+          renderItem={renderOrderCard}
+          contentContainerStyle={styles.listContainer}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+          ListEmptyComponent={!loading ? renderEmptyState : null}
+          ListFooterComponent={renderListFooter}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.4}
+          showsVerticalScrollIndicator={false}
+        />
       </View>
     </SafeAreaView>
   );
@@ -456,9 +539,10 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     backgroundColor: '#FF6B6B',
   },
-  scrollContainer: {
+  listContainer: {
     padding: 16,
     paddingBottom: 80,
+    flexGrow: 1,
   },
   orderCard: {
     marginBottom: 16,
@@ -593,6 +677,25 @@ const styles = StyleSheet.create({
   },
   emptyButton: {
     paddingHorizontal: 24,
+  },
+  footerLoader: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    gap: 8,
+  },
+  footerText: {
+    fontSize: 13,
+    color: '#666',
+  },
+  paginationFooter: {
+    alignItems: 'center',
+    paddingTop: 4,
+    paddingBottom: 16,
+    gap: 4,
+  },
+  paginationText: {
+    fontSize: 13,
+    color: '#666',
   },
 });
 

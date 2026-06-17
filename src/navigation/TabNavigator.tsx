@@ -6,6 +6,7 @@ import HomeScreen from '../screens/HomeScreen';
 import MenuScreen from '../screens/MenuScreen';
 import OrdersScreen from '../screens/OrdersScreen';
 import FloatingCartButton from '../components/FloatingCartButton';
+import ChatbotWidget from '../components/ChatbotWidget';
 import ReservationsScreen from '../screens/ReservationsScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import {useCart} from '../contexts/CartContext';
@@ -102,6 +103,7 @@ const TabNavigator = () => {
         }}
       />
     </Tab.Navigator>
+    <ChatbotWidget />
     <FloatingCartButton />
     </>
   );

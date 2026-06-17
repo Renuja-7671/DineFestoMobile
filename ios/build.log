@@ -1,0 +1,12 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -workspace CustomerApp.xcworkspace -scheme CustomerApp -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,name=iPhone 17,OS=latest" clean build
+
+Build settings from command line:
+    SDKROOT = iphonesimulator26.2
+
+2026-02-14 13:02:02.638 xcodebuild[37496:22062850] Writing error result bundle to /var/folders/d6/l6zn5sws18g_9c71p_ry9qx40000gn/T/ResultBundle_2026-14-02_13-02-0002.xcresult
+xcodebuild: error: Unable to find a destination matching the provided destination specifier:
+		{ platform:iOS Simulator, OS:latest, name:iPhone 17 }
+
+	Ineligible destinations for the "CustomerApp" scheme:
+		{ platform:iOS, id:dvtdevice-DVTiPhonePlaceholder-iphoneos:placeholder, name:Any iOS Device, error:iOS 26.2 is not installed. Please download and install the platform from Xcode > Settings > Components. }

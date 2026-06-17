@@ -2,27 +2,44 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_CONFIG, API_ENDPOINTS } from '../config/api';
 import { Order, CreateOrderRequest } from '../types/order';
 
+export const ORDERS_PAGE_SIZE = 5;
+
+export type OrderStatusGroup = 'ACTIVE' | 'HISTORY';
+
+export interface OrdersPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PaginatedOrdersResponse {
+  data: Order[];
+  pagination: OrdersPagination;
+}
+
 const getAuthToken = async (): Promise<string | null> => {
   return await AsyncStorage.getItem('token');
 };
 
+const authHeaders = async () => {
+  const token = await getAuthToken();
+  if (!token) {
+    throw new Error('Authentication required');
+  }
+
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${token}`,
+  };
+};
+
 export const orderService = {
-  /**
-   * Create a new order
-   */
   createOrder: async (orderData: CreateOrderRequest): Promise<Order> => {
     try {
-      const token = await getAuthToken();
-      if (!token) {
-        throw new Error('Authentication required');
-      }
-
       const response = await fetch(`${API_CONFIG.BASE_URL}${API_ENDPOINTS.ORDERS}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+        headers: await authHeaders(),
         body: JSON.stringify(orderData),
       });
 
@@ -32,7 +49,6 @@ export const orderService = {
       }
 
       const result = await response.json();
-      // Backend returns {success: true, data: {...}}
       return result.data;
     } catch (error) {
       console.error('Error creating order:', error);
@@ -40,56 +56,58 @@ export const orderService = {
     }
   },
 
-  /**
-   * Get all orders for the current user
-   */
-  getOrders: async (): Promise<Order[]> => {
+  getOrdersPage: async ({
+    page = 1,
+    limit = ORDERS_PAGE_SIZE,
+    statusGroup,
+  }: {
+    page?: number;
+    limit?: number;
+    statusGroup: OrderStatusGroup;
+  }): Promise<PaginatedOrdersResponse> => {
     try {
-      const token = await getAuthToken();
-      if (!token) {
-        throw new Error('Authentication required');
-      }
-
-      const response = await fetch(`${API_CONFIG.BASE_URL}${API_ENDPOINTS.ORDERS}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+        statusGroup,
       });
+
+      const response = await fetch(
+        `${API_CONFIG.BASE_URL}${API_ENDPOINTS.ORDERS}?${params.toString()}`,
+        {
+          method: 'GET',
+          headers: await authHeaders(),
+        },
+      );
 
       if (!response.ok) {
         throw new Error('Failed to fetch orders');
       }
 
       const result = await response.json();
-      // Backend returns {success: true, data: [...]}
-      return result.data || [];
+      return {
+        data: result.data || [],
+        pagination: result.pagination || {
+          page,
+          limit,
+          total: result.data?.length || 0,
+          totalPages: 1,
+        },
+      };
     } catch (error) {
       console.error('Error fetching orders:', error);
       throw error;
     }
   },
 
-  /**
-   * Get a single order by ID
-   */
   getOrderById: async (orderId: number): Promise<Order> => {
     try {
-      const token = await getAuthToken();
-      if (!token) {
-        throw new Error('Authentication required');
-      }
-
       const response = await fetch(
         `${API_CONFIG.BASE_URL}${API_ENDPOINTS.ORDERS}/${orderId}`,
         {
           method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-        }
+          headers: await authHeaders(),
+        },
       );
 
       if (!response.ok) {
@@ -97,7 +115,6 @@ export const orderService = {
       }
 
       const result = await response.json();
-      // Backend returns {success: true, data: {...}}
       return result.data;
     } catch (error) {
       console.error('Error fetching order:', error);
@@ -105,25 +122,14 @@ export const orderService = {
     }
   },
 
-  /**
-   * Cancel an order
-   */
   cancelOrder: async (orderId: number): Promise<Order> => {
     try {
-      const token = await getAuthToken();
-      if (!token) {
-        throw new Error('Authentication required');
-      }
-
       const response = await fetch(
         `${API_CONFIG.BASE_URL}${API_ENDPOINTS.ORDERS}/${orderId}/cancel`,
         {
           method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-        }
+          headers: await authHeaders(),
+        },
       );
 
       if (!response.ok) {
@@ -132,40 +138,9 @@ export const orderService = {
       }
 
       const result = await response.json();
-      // Backend returns {success: true, data: {...}}
       return result.data;
     } catch (error) {
       console.error('Error cancelling order:', error);
-      throw error;
-    }
-  },
-
-  /**
-   * Get active orders (PENDING, PREPARING, READY)
-   */
-  getActiveOrders: async (): Promise<Order[]> => {
-    try {
-      const allOrders = await orderService.getOrders();
-      return allOrders.filter(order => 
-        ['PENDING', 'PREPARING', 'READY'].includes(order.status)
-      );
-    } catch (error) {
-      console.error('Error fetching active orders:', error);
-      throw error;
-    }
-  },
-
-  /**
-   * Get order history (COMPLETED, CANCELLED)
-   */
-  getOrderHistory: async (): Promise<Order[]> => {
-    try {
-      const allOrders = await orderService.getOrders();
-      return allOrders.filter(order => 
-        ['COMPLETED', 'CANCELLED', 'SERVED'].includes(order.status)
-      );
-    } catch (error) {
-      console.error('Error fetching order history:', error);
       throw error;
     }
   },

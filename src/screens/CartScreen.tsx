@@ -12,20 +12,22 @@ import {
 } from 'react-native';
 import {useTheme, Button, RadioButton} from 'react-native-paper';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import {useStripe} from '@stripe/stripe-react-native';
 import {useCart} from '../contexts/CartContext';
 import {useNavigation} from '@react-navigation/native';
-import {orderService} from '../services/orderService';
+import {paymentService} from '../services/paymentService';
 import {formatPrice} from '../utils/priceUtils';
 
-type OrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
+type OrderType = 'DINE_IN' | 'TAKEAWAY';
 
 const CartScreen = () => {
   const {colors} = useTheme();
   const {items, removeItem, updateQuantity, clearCart, getTotal} = useCart();
   const navigation = useNavigation();
+  const {initPaymentSheet, presentPaymentSheet} = useStripe();
   
   const [orderType, setOrderType] = useState<OrderType>('DINE_IN');
-  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
 
   const total = getTotal();
   const itemCount = items.length;
@@ -60,69 +62,112 @@ const CartScreen = () => {
     );
   };
 
-  const handlePlaceOrder = async () => {
+  const handleCheckout = async () => {
     if (items.length === 0) {
       Alert.alert('Empty Cart', 'Please add items to your cart first.');
       return;
     }
 
-    Alert.alert(
-      'Confirm Order',
-      `Place order for LKR ${total.toFixed(2)}?`,
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Confirm',
-          onPress: async () => {
-            try {
-              setIsPlacingOrder(true);
-              
-              const orderData = {
-                type: orderType,
-                items: items.map(item => ({
-                  menuItemId: item.menuItemId,
-                  quantity: item.quantity,
-                  specialInstructions: item.specialInstructions,
-                })),
-              };
+    try {
+      setIsProcessing(true);
 
-              const order = await orderService.createOrder(orderData);
-              
-              clearCart();
-              
-              Alert.alert(
-                'Order Placed!',
-                `Your order #${order.orderId} has been placed successfully.`,
-                [
-                  {
-                    text: 'View Orders',
-                    onPress: () => {
-                      // @ts-ignore
-                      navigation.navigate('Orders');
-                    },
-                  },
-                  {
-                    text: 'OK',
-                    onPress: () => {
-                      // @ts-ignore
-                      navigation.goBack();
-                    },
-                  },
-                ]
-              );
-            } catch (error) {
-              console.error('Error placing order:', error);
-              Alert.alert(
-                'Error',
-                'Failed to place order. Please try again.'
-              );
-            } finally {
-              setIsPlacingOrder(false);
-            }
-          },
+      // Step 1: Create payment intent
+      const {clientSecret, paymentIntentId} = await paymentService.createPaymentIntent(
+        total,
+        orderType,
+        items.map(item => ({
+          menuItemId: item.menuItemId,
+          quantity: item.quantity,
+          specialInstructions: item.specialInstructions,
+        }))
+      );
+
+      // Step 2: Initialize payment sheet
+      const {error: initError} = await initPaymentSheet({
+        merchantDisplayName: 'DineFesto Restaurant',
+        paymentIntentClientSecret: clientSecret,
+        defaultBillingDetails: {
+          name: 'Customer',
         },
-      ]
-    );
+        returnURL: 'dinefesto://payment-complete',
+      });
+
+      if (initError) {
+        Alert.alert('Error', `Failed to initialize payment: ${initError.message}`);
+        setIsProcessing(false);
+        return;
+      }
+
+      // Step 3: Present payment sheet
+      const {error: paymentError} = await presentPaymentSheet();
+
+      if (paymentError) {
+        if (paymentError.code === 'Canceled') {
+          // User canceled - do nothing
+          setIsProcessing(false);
+          return;
+        }
+        Alert.alert('Payment Failed', paymentError.message);
+        setIsProcessing(false);
+        return;
+      }
+
+      // Step 4: Payment successful - confirm on backend and create order
+      const result = await paymentService.confirmPayment(paymentIntentId, {
+        type: orderType,
+        items: items.map(item => ({
+          menuItemId: item.menuItemId,
+          quantity: item.quantity,
+          specialInstructions: item.specialInstructions,
+        })),
+      });
+
+      // Clear cart and show success
+      clearCart();
+      
+      Alert.alert(
+        'Success! 🎉',
+        `Your order #${result.order.orderId} has been placed and paid successfully!`,
+        [
+          {
+            text: 'View Orders',
+            onPress: () => {
+              // Navigate back to MainTabs and switch to Orders tab
+              // @ts-ignore
+              navigation.navigate('MainTabs', {
+                screen: 'Orders',
+              });
+            },
+          },
+          {
+            text: 'OK',
+            onPress: () => {
+              // @ts-ignore
+              navigation.goBack();
+            },
+          },
+        ]
+      );
+    } catch (error) {
+      console.error('Checkout error:', error);
+
+      const backendError = (error as any)?.response?.data;
+      if (backendError?.code === 'amount_too_small') {
+        Alert.alert(
+          'Minimum Payment Amount',
+          backendError.message ||
+            'Order total is below the Stripe minimum amount for LKR. Please add more items and try again.'
+        );
+        return;
+      }
+
+      Alert.alert(
+        'Error',
+        'Failed to process payment. Please try again.'
+      );
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const renderCartItem = ({item}: {item: typeof items[0]}) => (
@@ -194,8 +239,11 @@ const CartScreen = () => {
       <Button
         mode="contained"
         onPress={() => {
+          // Navigate to MainTabs and switch to Menu tab
           // @ts-ignore
-          navigation.navigate('Menu');
+          navigation.navigate('MainTabs', {
+            screen: 'Menu',
+          });
         }}
         style={styles.browseButton}
         contentStyle={styles.browseButtonContent}>
@@ -290,23 +338,6 @@ const CartScreen = () => {
                 </View>
               </TouchableOpacity>
             </View>
-
-            <View style={styles.radioOption}>
-              <RadioButton.Android value="DELIVERY" color={colors.primary} />
-              <TouchableOpacity
-                style={styles.radioLabel}
-                onPress={() => setOrderType('DELIVERY')}>
-                <Icon name="bike-fast" size={24} color={colors.onSurface} />
-                <View>
-                  <Text style={[styles.radioTitle, {color: colors.onSurface}]}>
-                    Delivery
-                  </Text>
-                  <Text style={[styles.radioSubtitle, {color: colors.onSurfaceVariant}]}>
-                    Deliver to your location
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            </View>
           </RadioButton.Group>
         </View>
 
@@ -340,17 +371,18 @@ const CartScreen = () => {
         <View style={styles.bottomPadding} />
       </ScrollView>
 
-      {/* Place Order Button */}
+      {/* Checkout Button */}
       <View style={[styles.footer, {backgroundColor: colors.surface}]}>
         <Button
           mode="contained"
-          onPress={handlePlaceOrder}
-          loading={isPlacingOrder}
-          disabled={isPlacingOrder || items.length === 0}
+          onPress={handleCheckout}
+          loading={isProcessing}
+          disabled={isProcessing || items.length === 0}
           style={styles.placeOrderButton}
           contentStyle={styles.placeOrderButtonContent}
-          labelStyle={styles.placeOrderButtonLabel}>
-          {isPlacingOrder ? 'Placing Order...' : `Place Order • LKR ${total.toFixed(2)}`}
+          labelStyle={styles.placeOrderButtonLabel}
+          icon="credit-card">
+          {isProcessing ? 'Processing...' : `Checkout & Pay • ${formatPrice(total)}`}
         </Button>
       </View>
     </View>

@@ -14,6 +14,7 @@ import {useNavigation, useRoute, RouteProp} from '@react-navigation/native';
 import {reservationService} from '../services/reservationService';
 import {Reservation} from '../types/reservation';
 import {formatDate, formatTime, getRelativeTime} from '../utils/dateUtils';
+import {formatPrice} from '../utils/priceUtils';
 
 type RouteParams = {
   ReservationDetail: {
@@ -225,6 +226,22 @@ const ReservationDetailScreen = () => {
                   </Text>
                 </View>
               </View>
+
+              {reservation.durationMinutes && (
+                <View style={styles.infoRow}>
+                  <Icon name="timer-outline" size={24} color={colors.primary} />
+                  <View style={styles.infoText}>
+                    <Text style={[styles.infoLabel, {color: colors.onSurfaceVariant}]}>
+                      Duration
+                    </Text>
+                    <Text style={[styles.infoValue, {color: colors.onSurface}]}>
+                      {reservation.durationMinutes >= 60
+                        ? `${reservation.durationMinutes / 60} hour(s)`
+                        : `${reservation.durationMinutes} min`}
+                    </Text>
+                  </View>
+                </View>
+              )}
             </Card.Content>
           </Card>
 
@@ -266,7 +283,7 @@ const ReservationDetailScreen = () => {
           {/* Reservation Info */}
           <Card style={styles.card}>
             <Card.Content>
-              <Text style={[styles.cardTitle, {color: colors.onSurface}]}>
+              <Text style={[styles.cardTitle, {color: colors.onSurface}]}> 
                 Reservation Information
               </Text>
               <Divider style={styles.divider} />
@@ -275,10 +292,50 @@ const ReservationDetailScreen = () => {
                 <Text style={[styles.metaLabel, {color: colors.onSurfaceVariant}]}>
                   Reservation ID
                 </Text>
-                <Text style={[styles.metaValue, {color: colors.onSurface}]}>
+                <Text style={[styles.metaValue, {color: colors.onSurface}]}> 
                   #{reservation.reservationId}
                 </Text>
               </View>
+
+              {!!reservation.reservationAmount && (
+                <>
+                  <View style={styles.metaRow}>
+                    <Text style={[styles.metaLabel, {color: colors.onSurfaceVariant}]}> 
+                      Total Reservation Amount
+                    </Text>
+                    <Text style={[styles.metaValue, {color: colors.onSurface}]}> 
+                      {formatPrice(reservation.reservationAmount)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.metaRow}>
+                    <Text style={[styles.metaLabel, {color: colors.onSurfaceVariant}]}> 
+                      Paid Online (50%)
+                    </Text>
+                    <Text style={[styles.metaValue, {color: colors.onSurface}]}> 
+                      {formatPrice(reservation.onlinePaidAmount || 0)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.metaRow}>
+                    <Text style={[styles.metaLabel, {color: colors.onSurfaceVariant}]}> 
+                      Pay at Restaurant
+                    </Text>
+                    <Text style={[styles.metaValue, {color: colors.onSurface}]}> 
+                      {formatPrice(reservation.remainingAmount || 0)}
+                    </Text>
+                  </View>
+
+                  <View style={styles.metaRow}>
+                    <Text style={[styles.metaLabel, {color: colors.onSurfaceVariant}]}> 
+                      Payment Status
+                    </Text>
+                    <Text style={[styles.metaValue, {color: colors.onSurface}]}> 
+                      {reservation.paymentStatus || 'PENDING'}
+                    </Text>
+                  </View>
+                </>
+              )}
             </Card.Content>
           </Card>
 
