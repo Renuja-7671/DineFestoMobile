@@ -20,6 +20,7 @@ import {useRoute, useNavigation} from '@react-navigation/native';
 import {orderService} from '../services/orderService';
 import {Order, OrderStatus} from '../types/order';
 import {formatPrice, formatTotal} from '../utils/priceUtils';
+import {PRIMARY_COLOR} from '../theme';
 
 const OrderDetailScreen = () => {
   const [order, setOrder] = useState<Order | null>(null);
@@ -568,7 +569,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   quantityBadge: {
-    backgroundColor: '#6200ee',
+    backgroundColor: PRIMARY_COLOR,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,

@@ -21,6 +21,7 @@ import {menuService} from '../services/menuService';
 import {useCart} from '../contexts/CartContext';
 import {MenuItem, Category} from '../types/menu';
 import {formatPrice, toNumber} from '../utils/priceUtils';
+import {PRIMARY_COLOR, PRIMARY_RGB} from '../theme';
 
 const {height: SCREEN_HEIGHT} = Dimensions.get('window');
 
@@ -617,7 +618,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: 'rgba(98, 0, 238, 0.1)',
+    backgroundColor: `rgba(${PRIMARY_RGB}, 0.1)`,
     marginBottom: 12,
     gap: 4,
   },
@@ -687,7 +688,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 12,
     borderRadius: 12,
-    backgroundColor: 'rgba(98, 0, 238, 0.05)',
+    backgroundColor: `rgba(${PRIMARY_RGB}, 0.05)`,
   },
   totalLabel: {
     fontSize: 18,
@@ -706,7 +707,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   addToCartButton: {
-    backgroundColor: '#6200ee',
+    backgroundColor: PRIMARY_COLOR,
   },
   buttonLabel: {
     fontSize: 15,

@@ -16,6 +16,7 @@ import {
   HelperText,
 } from 'react-native-paper';
 import {authService} from '../services/authService';
+import {PRIMARY_COLOR} from '../theme';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 type Props = NativeStackScreenProps<any, 'Login'>;
@@ -276,7 +277,7 @@ const styles = StyleSheet.create({
   brandTitle: {
     fontSize: 42,
     fontWeight: 'bold',
-    color: '#6200ee',
+    color: PRIMARY_COLOR,
     marginBottom: 5,
   },
   brandSubtitle: {

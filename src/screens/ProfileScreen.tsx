@@ -202,15 +202,6 @@ const ProfileScreen = () => {
             {(profile?.profile || profile?.customer)?.fullName || 'User'}
           </Text>
           <Text style={styles.headerSubtitle}>{profile?.email}</Text>
-          
-          {(profile?.profile || profile?.customer)?.loyaltyPoints !== undefined && (
-            <View style={styles.loyaltyContainer}>
-              <Icon name="star" size={20} color="#FFD700" />
-              <Text style={styles.loyaltyText}>
-                {(profile?.profile || profile?.customer)?.loyaltyPoints} Points
-              </Text>
-            </View>
-          )}
         </View>
 
         {/* Profile Information Card */}

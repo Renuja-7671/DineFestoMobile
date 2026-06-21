@@ -13,6 +13,7 @@ import AppNavigator from './src/navigation/AppNavigator';
 import {CartProvider} from './src/contexts/CartContext';
 import {paymentService} from './src/services/paymentService';
 import {USE_VERCEL_BACKEND} from './src/config/api';
+import {appTheme, PRIMARY_COLOR} from './src/theme';
 
 function App() {
   const isDarkMode = useColorScheme() === 'dark';
@@ -50,9 +51,9 @@ function App() {
   // Show loading screen while fetching key
   if (isLoading) {
     return (
-      <PaperProvider>
+      <PaperProvider theme={appTheme}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color="#FF6B35" />
+          <ActivityIndicator size="large" color={PRIMARY_COLOR} />
           <Text style={styles.loadingText}>Loading payment system...</Text>
         </View>
       </PaperProvider>
@@ -67,7 +68,7 @@ function App() {
         : 'Check: Backend server running on localhost:5001';
 
     return (
-      <PaperProvider>
+      <PaperProvider theme={appTheme}>
         <View style={styles.centered}>
           <Text style={styles.errorText}>⚠️ Payment Setup Error</Text>
           <Text style={styles.errorDetails}>{error || 'Could not load Stripe key'}</Text>
@@ -78,7 +79,7 @@ function App() {
   }
 
   return (
-    <PaperProvider>
+    <PaperProvider theme={appTheme}>
       <StripeProvider
         publishableKey={publishableKey}
         merchantIdentifier="merchant.com.dinefesto"

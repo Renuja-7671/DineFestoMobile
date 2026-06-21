@@ -11,6 +11,7 @@ import MakeReservationScreen from '../screens/MakeReservationScreen';
 import ReservationDetailScreen from '../screens/ReservationDetailScreen';
 import TabNavigator from './TabNavigator';
 import {authService} from '../services/authService';
+import {PRIMARY_COLOR} from '../theme';
 
 export type RootStackParamList = {
   Login: undefined;
@@ -52,7 +53,7 @@ const AppNavigator = () => {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#6200ee" />
+        <ActivityIndicator size="large" color={PRIMARY_COLOR} />
       </View>
     );
   }
@@ -64,7 +65,7 @@ const AppNavigator = () => {
         screenOptions={{
           headerShown: true,
           headerStyle: {
-            backgroundColor: '#6200ee',
+            backgroundColor: PRIMARY_COLOR,
           },
           headerTintColor: '#fff',
           headerTitleStyle: {

@@ -27,6 +27,7 @@ import {
 } from '../services/orderService';
 import {Order, OrderStatus} from '../types/order';
 import {formatPrice, formatTotal} from '../utils/priceUtils';
+import {PRIMARY_COLOR} from '../theme';
 
 const OrdersScreen = () => {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -525,7 +526,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   activeTab: {
-    borderBottomColor: '#6200ee',
+    borderBottomColor: PRIMARY_COLOR,
   },
   tabText: {
     fontSize: 15,
@@ -533,7 +534,7 @@ const styles = StyleSheet.create({
     color: '#666',
   },
   activeTabText: {
-    color: '#6200ee',
+    color: PRIMARY_COLOR,
   },
   badge: {
     marginLeft: 8,
